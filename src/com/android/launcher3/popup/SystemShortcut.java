@@ -217,6 +217,7 @@ public abstract class SystemShortcut<T extends BaseDraggingActivity>
         public View.OnClickListener getOnClickListener(
                 BaseDraggingActivity activity, ItemInfo itemInfo) {
             // Get application information.
+            if (itemInfo == null || itemInfo.getTargetComponent() == null) return null;
             String packageName = itemInfo.getTargetComponent().getPackageName();
             boolean isSystemApp = Utilities.isSystemApp(activity.getApplicationContext(),
                     packageName);
