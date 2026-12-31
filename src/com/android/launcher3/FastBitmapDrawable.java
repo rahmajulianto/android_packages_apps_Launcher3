@@ -31,7 +31,10 @@ import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
+import android.os.SystemProperties;
 import android.util.Property;
 import android.util.SparseArray;
 
@@ -57,6 +60,25 @@ public class FastBitmapDrawable extends Drawable {
     // Temporary matrices used for calculation
     private static final ColorMatrix sTempBrightnessMatrix = new ColorMatrix();
     private static final ColorMatrix sTempFilterMatrix = new ColorMatrix();
+
+    private static final Paint sGlassFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint sGlassRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final RectF sGlassBounds = new RectF();
+    private static final Rect sIconInsetBounds = new Rect();
+    private static volatile boolean sGlassIconsEnabled = false;
+    private static long sLastGlassPropCheckMs = 0L;
+
+    private static boolean isGlassIconStyleEnabled() {
+        long now = SystemClock.uptimeMillis();
+        if (now - sLastGlassPropCheckMs > 500L) {
+            sLastGlassPropCheckMs = now;
+            String dbg = SystemProperties.get("debug.glass.enabled", "");
+            sGlassIconsEnabled = !dbg.isEmpty()
+                    ? !"0".equals(dbg)
+                    : SystemProperties.getInt("persist.sys.glass.enabled", 0) != 0;
+        }
+        return sGlassIconsEnabled;
+    }
 
     protected final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     protected Bitmap mBitmap;
@@ -127,6 +149,29 @@ public class FastBitmapDrawable extends Drawable {
     }
 
     protected void drawInternal(Canvas canvas, Rect bounds) {
+        if (isGlassIconStyleEnabled() && bounds != null && bounds.width() > 8 && bounds.height() > 8) {
+            // Shared zero-allocation glass substrate behind sharp foreground icon (no per-icon blur pass)
+            sGlassBounds.set(bounds);
+            float radius = Math.min(bounds.width(), bounds.height()) * 0.24f;
+            int tint = (mIconColor != Color.TRANSPARENT)
+                    ? Color.argb(Math.round(52f * (mAlpha / 255f)),
+                            Color.red(mIconColor), Color.green(mIconColor), Color.blue(mIconColor))
+                    : Color.argb(Math.round(48f * (mAlpha / 255f)), 255, 255, 255);
+            sGlassFillPaint.setStyle(Paint.Style.FILL);
+            sGlassFillPaint.setColor(tint);
+            canvas.drawRoundRect(sGlassBounds, radius, radius, sGlassFillPaint);
+
+            sGlassRimPaint.setStyle(Paint.Style.STROKE);
+            sGlassRimPaint.setStrokeWidth(Math.max(1f, bounds.width() * 0.02f));
+            sGlassRimPaint.setColor(Color.argb(Math.round(92f * (mAlpha / 255f)), 255, 255, 255));
+            canvas.drawRoundRect(sGlassBounds, radius, radius, sGlassRimPaint);
+
+            int inset = Math.max(1, Math.round(bounds.width() * 0.08f));
+            sIconInsetBounds.set(bounds.left + inset, bounds.top + inset,
+                    bounds.right - inset, bounds.bottom - inset);
+            canvas.drawBitmap(mBitmap, null, sIconInsetBounds, mPaint);
+            return;
+        }
         canvas.drawBitmap(mBitmap, null, bounds, mPaint);
     }
 

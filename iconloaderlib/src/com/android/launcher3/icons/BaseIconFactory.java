@@ -14,6 +14,10 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.PaintFlagsDrawFilter;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.PorterDuff;
+import android.graphics.Path;
+import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.AdaptiveIconDrawable;
@@ -221,7 +225,7 @@ public class BaseIconFactory implements AutoCloseable {
         }
         float scale = 1f;
 
-        if (shrinkNonAdaptiveIcons && ATLEAST_OREO && !forceLegacyIconMask(mContext)) {
+        if (false && shrinkNonAdaptiveIcons && ATLEAST_OREO && !forceLegacyIconMask(mContext)) { // iOS 18/26: full-bleed dark squircles, zero white frame
             if (mWrapperIcon == null) {
                 mWrapperIcon = mContext.getDrawable(R.drawable.adaptive_icon_drawable_wrapper)
                         .mutate();
@@ -313,11 +317,47 @@ public class BaseIconFactory implements AutoCloseable {
             final int left = (size - width) / 2;
             final int top = (size - height) / 2;
             icon.setBounds(left, top, left + width, top + height);
-            mCanvas.save();
-            mCanvas.scale(scale, scale, size / 2, size / 2);
-            icon.draw(mCanvas);
-            mCanvas.restore();
+            // Detect full-bleed opaque square icons (Phone, Messaging, Stealth GPS) on unscaled bounds
+            Bitmap probe = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas pc = new Canvas(probe);
+            pc.setDrawFilter(new PaintFlagsDrawFilter(DITHER_FLAG, FILTER_BITMAP_FLAG));
+            icon.setBounds(0, 0, size, size);
+            icon.draw(pc);
+            int pOff = Math.max(2, Math.round(size * 0.03f));
+            boolean opaqueSquare = false;
+            try {
+                int c1 = Color.alpha(probe.getPixel(pOff, pOff));
+                int c2 = Color.alpha(probe.getPixel(size - 1 - pOff, pOff));
+                int c3 = Color.alpha(probe.getPixel(pOff, size - 1 - pOff));
+                int c4 = Color.alpha(probe.getPixel(size - 1 - pOff, size - 1 - pOff));
+                opaqueSquare = (c1 >= 235 && c2 >= 235 && c3 >= 235 && c4 >= 235);
+            } catch (Throwable ignored) {}
 
+            if (opaqueSquare) {
+                // Match AdaptiveIconDrawable exact box size (122x122 on 132px grid) + smooth anti-aliased iOS squircle mask
+                float pad = Math.round(size * 0.072f);
+                float box = size - pad * 2f;
+                float r = box * 0.228f;
+                Bitmap masked = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+                Canvas mc = new Canvas(masked);
+                mc.setDrawFilter(new PaintFlagsDrawFilter(DITHER_FLAG, FILTER_BITMAP_FLAG));
+                Paint mp = new Paint(Paint.ANTI_ALIAS_FLAG | FILTER_BITMAP_FLAG);
+                Path sq = new Path();
+                sq.addRoundRect(new RectF(pad, pad, size - pad, size - pad), r, r, Path.Direction.CW);
+                mc.drawPath(sq, mp);
+                mp.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+                mc.drawBitmap(probe, new Rect(0, 0, size, size),
+                        new RectF(pad, pad, size - pad, size - pad), mp);
+                mCanvas.drawBitmap(masked, 0, 0, null);
+                masked.recycle();
+            } else {
+                icon.setBounds(left, top, left + width, top + height);
+                mCanvas.save();
+                mCanvas.scale(scale, scale, size / 2, size / 2);
+                icon.draw(mCanvas);
+                mCanvas.restore();
+            }
+            probe.recycle();
         }
         icon.setBounds(mOldBounds);
         mCanvas.setBitmap(null);
