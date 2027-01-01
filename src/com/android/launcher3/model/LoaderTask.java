@@ -169,6 +169,7 @@ public class LoaderTask implements Runnable {
         }
 
         TraceHelper.beginSection(TAG);
+        boolean loaded = false;
         try (LauncherModel.LoaderTransaction transaction = mApp.getModel().beginLoader(this)) {
             TraceHelper.partitionSection(TAG, "step 1.1: loading workspace");
             loadWorkspace();
@@ -239,11 +240,32 @@ public class LoaderTask implements Runnable {
             updateHandler.finish();
 
             transaction.commit();
+            loaded = true;
         } catch (CancellationException e) {
             // Loader stopped, ignore
             TraceHelper.partitionSection(TAG, "Cancelled");
         }
+        // Model tasks are ignored until the transaction above is closed.
+        if (loaded) addMissingApps();
         TraceHelper.endSection(TAG);
+    }
+
+    /** There is no app drawer: every app needs an icon on the home screen or in the dock. */
+    private void addMissingApps() {
+        boolean emptyDock = true;
+        synchronized (mBgDataModel) {
+            for (com.android.launcher3.ItemInfo item : mBgDataModel.itemsIdMap) {
+                emptyDock &= item.container != LauncherSettings.Favorites.CONTAINER_HOTSEAT;
+            }
+        }
+        java.util.Set<String> dock = emptyDock
+                ? com.aosp.launcher.qsb.HotseatQsbContainer.dockPackages(mApp.getContext())
+                : java.util.Collections.emptySet();
+        List<AppInfo> missing = new ArrayList<>();
+        for (AppInfo app : mBgAllAppsList.data) {
+            if (!dock.contains(app.componentName.getPackageName())) missing.add(app);
+        }
+        mApp.getModel().addMissingApps(missing);
     }
 
     public synchronized void stopLocked() {

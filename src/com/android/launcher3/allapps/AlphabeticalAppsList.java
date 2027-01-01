@@ -405,7 +405,8 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
 
     private List<AppInfo> getFiltersAppInfos() {
         if (mSearchResults == null) {
-            return mApps;
+            // Search opens with two rows of suggestions, not with a list of all apps.
+            return mApps.subList(0, Math.min(mApps.size(), 2 * Math.max(4, mNumAppsPerRow)));
         }
         ArrayList<AppInfo> result = new ArrayList<>();
         for (ComponentKey key : mSearchResults) {

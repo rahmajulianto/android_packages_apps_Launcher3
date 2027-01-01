@@ -175,6 +175,14 @@ public class PackageUpdatedTask extends BaseModelUpdateTask {
         }
 
         bindApplicationsIfNeeded();
+        if (mOp == OP_ADD) {
+            final ArrayList<com.android.launcher3.AppInfo> added = new ArrayList<>();
+            for (com.android.launcher3.AppInfo info : appsList.data) {
+                if (mUser.equals(info.user)
+                        && packageSet.contains(info.componentName.getPackageName())) added.add(info);
+            }
+            app.getModel().addMissingApps(added);
+        }
 
         final IntSparseArrayMap<Boolean> removedShortcuts = new IntSparseArrayMap<>();
 

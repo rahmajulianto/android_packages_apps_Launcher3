@@ -44,17 +44,17 @@
     </grid-option>
 
     <grid-option
-        launcher:defaultLayoutId="@xml/default_hotseat_5"
+        launcher:defaultLayoutId="@xml/default_hotseat_4"
         launcher:name="normal"
-        launcher:numColumns="5"
+        launcher:numColumns="4"
         launcher:numFolderColumns="4"
         launcher:numFolderRows="4"
-        launcher:numHotseatIcons="5"
-        launcher:numRows="5">
+        launcher:numHotseatIcons="4"
+        launcher:numRows="6">
 
         <display-option
             launcher:canBeDefault="true"
-            launcher:iconImageSize="56"
+            launcher:iconImageSize="63"
             launcher:iconTextSize="12"
             launcher:landscapeIconSize="54"
             launcher:minHeightDps="659"
@@ -63,7 +63,7 @@
 
         <display-option
             launcher:canBeDefault="true"
-            launcher:iconImageSize="54"
+            launcher:iconImageSize="63"
             launcher:iconTextSize="12"
             launcher:landscapeIconSize="48"
             launcher:minHeightDps="568"
@@ -72,7 +72,7 @@
 
         <display-option
             launcher:canBeDefault="true"
-            launcher:iconImageSize="54"
+            launcher:iconImageSize="63"
             launcher:iconTextSize="12"
             launcher:landscapeIconSize="52"
             launcher:minHeightDps="750"

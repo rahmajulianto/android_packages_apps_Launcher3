@@ -29,7 +29,10 @@ public class RoundIconProvider extends IconProvider {
     @Override
     public Drawable getIcon(LauncherActivityInfo launcherActivityInfo, int iconDpi, boolean flattenDrawable) {
         ComponentName component = launcherActivityInfo.getComponentName();
-        Drawable roundIcon = getRoundIcon(component, iconDpi);
+        Drawable own = ThirdPartyIconProvider.iosIcon(mContext, component.getPackageName());
+        if (own != null) return own;
+        // A round icon would leave a ring of its plate around it in the iOS shape.
+        Drawable roundIcon = null;
 
         // Fall back on the default icon if round icon extraction fails.
         return roundIcon == null

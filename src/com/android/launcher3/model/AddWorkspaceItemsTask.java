@@ -47,12 +47,19 @@ import java.util.List;
 public class AddWorkspaceItemsTask extends BaseModelUpdateTask {
 
     private final List<Pair<ItemInfo, Object>> mItemList;
+    private final boolean mSystemApps;
 
     /**
      * @param itemList items to add on the workspace
      */
     public AddWorkspaceItemsTask(List<Pair<ItemInfo, Object>> itemList) {
+        this(itemList, false);
+    }
+
+    /** @param systemApps whether system apps are placed too, as there is no app drawer */
+    public AddWorkspaceItemsTask(List<Pair<ItemInfo, Object>> itemList, boolean systemApps) {
         mItemList = itemList;
+        mSystemApps = systemApps;
     }
 
     @Override
@@ -78,14 +85,17 @@ public class AddWorkspaceItemsTask extends BaseModelUpdateTask {
                     }
 
                     // b/139663018 Short-circuit this logic if the icon is a system app
-                    if (PackageManagerHelper.isSystemApp(app.getContext(), item.getIntent())) {
+                    if (!mSystemApps && PackageManagerHelper.isSystemApp(app.getContext(), item.getIntent())) {
                         continue;
                     }
                 }
 
                 if (item.itemType == LauncherSettings.Favorites.ITEM_TYPE_APPLICATION) {
                     if (item instanceof AppInfo) {
-                        item = ((AppInfo) item).makeWorkspaceItem();
+                        // The app list only holds low resolution placeholders.
+                        WorkspaceItemInfo full = ((AppInfo) item).makeWorkspaceItem();
+                        app.getIconCache().getTitleAndIcon(full, false);
+                        item = full;
                     }
                 }
                 if (item != null) {
@@ -276,7 +286,7 @@ public class AddWorkspaceItemsTask extends BaseModelUpdateTask {
 
         int screenCount = workspaceScreens.size();
         // First check the preferred screen.
-        int preferredScreenIndex = workspaceScreens.isEmpty() ? 0 : 1;
+        int preferredScreenIndex = 0;
         if (preferredScreenIndex < screenCount) {
             screenId = workspaceScreens.get(preferredScreenIndex);
             found = findNextAvailableIconSpaceInScreen(

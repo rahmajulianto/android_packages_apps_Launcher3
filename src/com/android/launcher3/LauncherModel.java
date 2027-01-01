@@ -144,6 +144,15 @@ public class LauncherModel extends BroadcastReceiver
     /**
      * Adds the provided items to the workspace.
      */
+    /** Puts every app that has no icon yet on the home screen; existing icons stay in place. */
+    public void addMissingApps(List<AppInfo> apps) {
+        List<Pair<ItemInfo, Object>> items = new ArrayList<>();
+        for (AppInfo app : apps) items.add(Pair.create(app, null));
+        items.sort((a, b) -> String.valueOf(a.first.title)
+                .compareToIgnoreCase(String.valueOf(b.first.title)));
+        if (!items.isEmpty()) enqueueModelUpdateTask(new AddWorkspaceItemsTask(items, true));
+    }
+
     public void addAndBindAddedWorkspaceItems(List<Pair<ItemInfo, Object>> itemList) {
         Callbacks callbacks = getCallback();
         if (callbacks != null) {

@@ -245,6 +245,12 @@ public class AllAppsQsbContainer extends FrameLayout implements Insettable, OnCl
         }
     }
 
+    void openFromHome() {
+        if (shouldHideDockSearch()) return;
+        if (mUseDefaultQsb) warmUpDefaultQsb("");
+        else startSearch("", 0);
+    }
+
     public void startSearch(String initialQuery, int result) {
         ConfigurationBuilder config = new ConfigurationBuilder(this, true);
         if (mLauncher.getLauncherCallbacks().getClient().startSearch(config.build(), config.getExtras())) {

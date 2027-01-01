@@ -130,9 +130,8 @@ public class WorkspacePageIndicator extends View implements Insettable, PageIndi
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (mTotalScroll == 0 || mNumPagesFloat == 0) {
-            return;
-        }
+        // The dock draws the page dots, see HotseatQsbContainer.
+        if (true) return;
 
         // Compute and draw line rect.
         float progress = Utilities.boundToRange(((float) mCurrentScroll) / mTotalScroll, 0f, 1f);
@@ -147,6 +146,10 @@ public class WorkspacePageIndicator extends View implements Insettable, PageIndi
 
     @Override
     public void setScroll(int currentScroll, int totalScroll) {
+        if (mLauncher.getHotseat() instanceof com.aosp.launcher.qsb.HotseatQsbContainer) {
+            ((com.aosp.launcher.qsb.HotseatQsbContainer) mLauncher.getHotseat()).setPageScroll(
+                    totalScroll <= 0 ? 0f : currentScroll / (float) totalScroll);
+        }
         if (getAlpha() == 0) {
             return;
         }
@@ -176,6 +179,10 @@ public class WorkspacePageIndicator extends View implements Insettable, PageIndi
 
     @Override
     public void setMarkersCount(int numMarkers) {
+        if (mLauncher.getHotseat() instanceof com.aosp.launcher.qsb.HotseatQsbContainer) {
+            ((com.aosp.launcher.qsb.HotseatQsbContainer) mLauncher.getHotseat())
+                    .setPageCount(numMarkers);
+        }
         if (Float.compare(numMarkers, mNumPagesFloat) != 0) {
             setupAndRunAnimation(ObjectAnimator.ofFloat(this, NUM_PAGES, numMarkers),
                     NUM_PAGES_ANIMATOR_INDEX);

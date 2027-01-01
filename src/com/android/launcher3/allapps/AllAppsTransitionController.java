@@ -121,7 +121,10 @@ public class AllAppsTransitionController implements StateHandler, OnDeviceProfil
         mScrimView.setProgress(progress);
         float shiftCurrent = progress * mShiftRange;
 
-        mAppsView.setTranslationY(shiftCurrent);
+        // The home search button lives above the dock. Keep the full search field in All Apps.
+        boolean homeSearch = !mIsVerticalLayout && !mLauncher.getRotationMode().isTransposed
+                && com.android.launcher3.Utilities.isQSBEnabled(mLauncher);
+        mAppsView.setTranslationY(shiftCurrent + (homeSearch ? progress * mScrollRangeDelta : 0));
 
         // Use a light system UI (dark icons) if all apps is behind at least half of the
         // status bar.

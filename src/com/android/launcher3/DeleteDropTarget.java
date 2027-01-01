@@ -65,6 +65,7 @@ public class DeleteDropTarget extends ButtonDropTarget {
      */
     @Override
     public boolean supportsAccessibilityDrop(ItemInfo info, View view) {
+        if (!supportsDrop(info)) return false;
         if (info instanceof WorkspaceItemInfo) {
             // Support the action unless the item is in a context menu.
             return info.screenId >= 0;
@@ -81,7 +82,9 @@ public class DeleteDropTarget extends ButtonDropTarget {
 
     @Override
     protected boolean supportsDrop(ItemInfo info) {
-        return true;
+        // Without an app drawer the home screen holds the only icon of an app.
+        return info.itemType != com.android.launcher3.LauncherSettings.Favorites
+                .ITEM_TYPE_APPLICATION;
     }
 
     /**

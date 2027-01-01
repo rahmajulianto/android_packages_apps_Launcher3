@@ -69,7 +69,7 @@ public class OverviewToAllAppsTouchController extends PortraitStatesTouchControl
             return TouchInteractionService.isConnected() ?
                     mLauncher.getStateManager().getLastState() : NORMAL;
         } else if (isDragTowardPositive) {
-            return ALL_APPS;
+            return fromState; // There is no app drawer.
         }
         return fromState;
     }

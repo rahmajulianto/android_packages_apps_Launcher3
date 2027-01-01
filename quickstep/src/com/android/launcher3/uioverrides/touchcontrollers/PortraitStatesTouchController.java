@@ -117,6 +117,8 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
         } else {
             // If we are swiping to all apps instead of overview, allow it from anywhere.
             boolean interceptAnywhere = mLauncher.isInState(NORMAL) && !mAllowDragToOverview;
+            // There is no app drawer to pull up.
+            if (interceptAnywhere) return false;
             // For all other states, only listen if the event originated below the hotseat height
             if (!interceptAnywhere && !isTouchOverHotseat(mLauncher, ev)) {
                 return false;
@@ -135,13 +137,13 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
             return TouchInteractionService.isConnected() ?
                     mLauncher.getStateManager().getLastState() : NORMAL;
         } else if (fromState == OVERVIEW) {
-            return isDragTowardPositive ? ALL_APPS : NORMAL;
+            return isDragTowardPositive ? OVERVIEW : NORMAL;
         } else if (fromState == NORMAL && isDragTowardPositive) {
             int stateFlags = OverviewInteractionState.INSTANCE.get(mLauncher)
                     .getSystemUiStateFlags();
             return mAllowDragToOverview && TouchInteractionService.isConnected()
                     && (stateFlags & SYSUI_STATE_OVERVIEW_DISABLED) == 0
-                    ? OVERVIEW : ALL_APPS;
+                    ? OVERVIEW : NORMAL;
         }
         return fromState;
     }

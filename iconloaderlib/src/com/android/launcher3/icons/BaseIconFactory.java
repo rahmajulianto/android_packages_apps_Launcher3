@@ -174,12 +174,7 @@ public class BaseIconFactory implements AutoCloseable {
             scale = new float[1];
         }
         icon = normalizeAndWrapToAdaptiveIcon(icon, shrinkNonAdaptiveIcons, null, scale);
-        Bitmap bitmap = createIconBitmap(icon, scale[0]);
-        if (ATLEAST_OREO && icon instanceof AdaptiveIconDrawable) {
-            mCanvas.setBitmap(bitmap);
-            getShadowGenerator().recreateIcon(Bitmap.createBitmap(bitmap), mCanvas);
-            mCanvas.setBitmap(null);
-        }
+        Bitmap bitmap = createIosIcon(icon);
 
         if (isInstantApp) {
             badgeWithDrawable(bitmap, mContext.getDrawable(R.drawable.ic_instant_app_badge));
@@ -200,8 +195,7 @@ public class BaseIconFactory implements AutoCloseable {
         RectF iconBounds = new RectF();
         float[] scale = new float[1];
         icon = normalizeAndWrapToAdaptiveIcon(icon, shrinkNonAdaptiveIcons, iconBounds, scale);
-        return createIconBitmap(icon,
-                Math.min(scale[0], ShadowGenerator.getScaleForBounds(iconBounds)));
+        return createIosIcon(icon);
     }
 
     /**
@@ -269,6 +263,125 @@ public class BaseIconFactory implements AutoCloseable {
         badge.setBounds(mIconBitmapSize - badgeSize, mIconBitmapSize - badgeSize,
                 mIconBitmapSize, mIconBitmapSize);
         badge.draw(target);
+    }
+
+    /**
+     * Draws an app icon the iOS way: full-bleed artwork in one continuous corner shape, without a
+     * frame or shadow, and a thin light edge. Artwork without its own plate gets a white one.
+     */
+    private Bitmap createIosIcon(Drawable icon) {
+        int size = mIconBitmapSize;
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        if (icon == null) return out;
+        float pad = Math.round(size * 0.03f);
+        RectF box = new RectF(pad, pad, size - pad, size - pad);
+        Path shape = iosShape(box);
+        Canvas c = new Canvas(out);
+        c.setDrawFilter(new PaintFlagsDrawFilter(DITHER_FLAG, FILTER_BITMAP_FLAG));
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | FILTER_BITMAP_FLAG);
+        Bitmap art = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas a = new Canvas(art);
+        Rect old = new Rect(icon.getBounds());
+        if (ATLEAST_OREO && icon instanceof AdaptiveIconDrawable) {
+            AdaptiveIconDrawable adaptive = (AdaptiveIconDrawable) icon;
+            int extra = Math.round(box.width() * AdaptiveIconDrawable.getExtraInsetFraction());
+            Rect layer = new Rect(Math.round(box.left) - extra, Math.round(box.top) - extra,
+                    Math.round(box.right) + extra, Math.round(box.bottom) + extra);
+            a.drawColor(Color.WHITE);
+            for (Drawable part : new Drawable[] {adaptive.getBackground(),
+                    adaptive.getForeground()}) {
+                if (part == null) continue;
+                Rect before = new Rect(part.getBounds());
+                part.setBounds(layer);
+                part.draw(a);
+                part.setBounds(before);
+            }
+        } else {
+            drawLegacyArt(icon, a, box, size, paint);
+        }
+        icon.setBounds(old);
+        c.drawPath(shape, paint);
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+        c.drawBitmap(art, 0, 0, paint);
+        art.recycle();
+        paint.setXfermode(null);
+        float line = Math.max(1f, size * 0.011f);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(line);
+        paint.setShader(new android.graphics.LinearGradient(box.left, box.top, box.right,
+                box.bottom, new int[] {0x73FFFFFF, 0x1FFFFFFF, 0x12FFFFFF, 0x52FFFFFF},
+                new float[] {0f, 0.35f, 0.7f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        box.inset(line / 2f, line / 2f);
+        c.drawPath(iosShape(box), paint);
+        return out;
+    }
+
+    private static Path iosShape(RectF box) {
+        // Superellipse-like corners: the curve starts earlier than that of a round rectangle.
+        float w = box.width(), r = w * 0.335f, k = r * 0.80f;
+        float l = box.left, t = box.top, x = box.right, b = box.bottom;
+        Path p = new Path();
+        p.moveTo(l + r, t);
+        p.lineTo(x - r, t);
+        p.cubicTo(x - r + k, t, x, t + r - k, x, t + r);
+        p.lineTo(x, b - r);
+        p.cubicTo(x, b - r + k, x - r + k, b, x - r, b);
+        p.lineTo(l + r, b);
+        p.cubicTo(l + r - k, b, l, b - r + k, l, b - r);
+        p.lineTo(l, t + r);
+        p.cubicTo(l, t + r - k, l + r - k, t, l + r, t);
+        p.close();
+        return p;
+    }
+
+    private static void drawLegacyArt(Drawable icon, Canvas out, RectF box, int size,
+            Paint paint) {
+        Bitmap probe = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        int iw = Math.max(1, icon.getIntrinsicWidth()), ih = Math.max(1, icon.getIntrinsicHeight());
+        float fit = Math.min(size / (float) iw, size / (float) ih);
+        int w = Math.round(iw * fit), h = Math.round(ih * fit);
+        icon.setBounds((size - w) / 2, (size - h) / 2, (size + w) / 2, (size + h) / 2);
+        icon.draw(new Canvas(probe));
+        int[] px = new int[size * size];
+        probe.getPixels(px, 0, size, 0, 0, size, size);
+        int left = size, top = size, right = -1, bottom = -1;
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                if (Color.alpha(px[y * size + x]) < 200) continue;
+                left = Math.min(left, x); right = Math.max(right, x);
+                top = Math.min(top, y); bottom = Math.max(bottom, y);
+            }
+        }
+        out.drawColor(Color.WHITE);
+        if (right <= left || bottom <= top) {
+            out.drawBitmap(probe, null, box, paint);
+            probe.recycle();
+            return;
+        }
+        int midX = (left + right) / 2, midY = (top + bottom) / 2;
+        int dx = Math.max(1, (right - left) / 25), dy = Math.max(1, (bottom - top) / 25);
+        int[] edge = {px[(top + dy) * size + midX], px[(bottom - dy) * size + midX],
+                px[midY * size + left + dx], px[midY * size + right - dx],
+                px[(top + (bottom - top) / 6) * size + left + (right - left) / 6],
+                px[(bottom - (bottom - top) / 6) * size + right - (right - left) / 6]};
+        boolean plate = Math.abs((right - left) - (bottom - top)) < size * 0.06f;
+        int red = 0, green = 0, blue = 0;
+        for (int color : edge) {
+            plate &= Color.alpha(color) >= 200;
+            red += Color.red(color); green += Color.green(color); blue += Color.blue(color);
+        }
+        Rect from = new Rect(left, top, right + 1, bottom + 1);
+        if (plate) {
+            // The icon brings its own plate; let that fill the shape, corners included.
+            out.drawColor(Color.rgb(red / edge.length, green / edge.length, blue / edge.length));
+            out.drawBitmap(probe, from, box, paint);
+        } else {
+            float k = 0.74f * box.width() / Math.max(from.width(), from.height());
+            float hw = from.width() * k / 2f, hh = from.height() * k / 2f;
+            out.drawBitmap(probe, from, new RectF(box.centerX() - hw, box.centerY() - hh,
+                    box.centerX() + hw, box.centerY() + hh), paint);
+        }
+        probe.recycle();
     }
 
     private Bitmap createIconBitmap(Drawable icon, float scale) {
