@@ -164,11 +164,8 @@ public class AllAppsContainerView extends SpringRelativeLayout implements DragSo
             boolean hasWorkApps = false;
             for (AppInfo app : mAllAppsStore.getApps()) {
                 if (mWorkMatcher.matches(app, null)) {
-                    CharSequence badged = mLauncher.getPackageManager().getUserBadgedLabel("x", app.user);
-                    if (badged != null && !"x".equals(badged.toString())) {
-                        hasWorkApps = true;
-                        break;
-                    }
+                    hasWorkApps = true;
+                    break;
                 }
             }
             rebindAdapters(hasWorkApps);
