@@ -41,18 +41,18 @@ public class ShadeShortcutFactory extends SystemShortcutFactory {
 
     public static class StealthShortcut extends SystemShortcut<Launcher> {
         public StealthShortcut() {
-            super(R.drawable.ic_protected_locked, R.string.app_info_drop_target_label);
+            super(R.drawable.ic_stealth_shortcut, R.string.app_info_drop_target_label);
         }
 
         @Override
         public void setIconAndLabelFor(View iconView, android.widget.TextView labelView) {
-            iconView.setBackgroundResource(R.drawable.ic_protected_locked);
+            iconView.setBackgroundResource(R.drawable.ic_stealth_shortcut);
             labelView.setText("Stealth");
         }
 
         @Override
         public void setIconAndContentDescriptionFor(android.widget.ImageView view) {
-            view.setImageResource(R.drawable.ic_protected_locked);
+            view.setImageResource(R.drawable.ic_stealth_shortcut);
             view.setContentDescription("Stealth");
         }
 
