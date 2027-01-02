@@ -67,7 +67,7 @@ public class ShadeShortcutFactory extends SystemShortcutFactory {
                         "com.android.stealthprofiles.ProfileQuickSwitchActivity");
                 i.putExtra("pkg", pkg);
                 i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                        | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                        | android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
                 try {
                     launcher.startActivity(i);
                 } catch (Throwable ignored) {}
